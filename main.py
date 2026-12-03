@@ -26,7 +26,7 @@ Why it wins against the judge brief, in criteria order:
      vampire, mirror for a vampire, GPS for a homing pigeon, ladder
      or parachute for a penguin, candle / flashlight for the sun)
      are all avoided, as is the comb-and-bald-man itself.
-  5. Economy: 87 characters, no warm-up, no second joke, no
+  5. Economy: 81 characters, no warm-up, no second joke, no
      explanation of the joke, and it never ends on a negation.
 
 Title: "The Fire Drill" -- a neutral label. It never contains the
@@ -108,6 +108,59 @@ def write_entry(line, path):
     return len(line)
 
 
+def audit_variants():
+    """Gate-check every candidate against the judge brief.
+
+    Prints one row per variant: title, length in characters, bytes,
+    and a verdict. A variant fails when it breaks the gate (length,
+    whitespace, more than one line), when it carries no price (a pitch
+    must name something a buyer can act on), when it ends on a
+    negation (never / not / no -- a flat ending, per the winner
+    learnings), or when its title leaks the twist (the last phrase
+    of the line). The chosen variant is marked with ``*``.
+    Returns 0 when every variant passes, 1 otherwise.
+    """
+    neg_endings = ("never", "not", "no")
+    failed = 0
+    print("%-3s %-22s %5s %5s  %s" % ("#", "title", "chars", "bytes", "verdict"))
+    for idx, (title, line) in enumerate(VARIANTS):
+        problems = validate(line)
+        if "$" not in line:
+            problems.append("no price named")
+        last_word = line.rstrip(".!?").rsplit(" ", 1)[-1].lower()
+        if last_word in neg_endings:
+            problems.append("ends on a negation: %r" % last_word)
+        tail = line.rsplit(" ", 3)[-1].lower()
+        stopwords = {
+            "the", "a", "an", "of", "for", "it", "his", "own",
+            "and", "to", "is", "who", "has", "been",
+        }
+        twist_words = [
+            word.strip(".!?")
+            for word in tail.split()
+            if len(word.strip(".!?")) > 3 and word.strip(".!?") not in stopwords
+        ]
+        if any(word in title.lower() for word in twist_words):
+            problems.append("title leaks the twist")
+        chosen = "*" if idx == CHOSEN else " "
+        verdict = "PASS" if not problems else "FAIL: " + "; ".join(problems)
+        if problems:
+            failed += 1
+        print(
+            "%s%-2d %-22s %5d %5d  %s"
+            % (
+                chosen,
+                idx,
+                title,
+                len(line),
+                len(line.encode("utf-8")),
+                verdict,
+            )
+        )
+    print("%d/%d variants pass the gate" % (len(VARIANTS) - failed, len(VARIANTS)))
+    return 1 if failed else 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Write the chosen sales line to the entry file."
@@ -117,7 +170,15 @@ def main(argv=None):
         default=None,
         help="output path (default: $OUTPUT_PATH or /output/entry.txt)",
     )
+    parser.add_argument(
+        "--audit",
+        action="store_true",
+        help="gate-check every candidate variant and exit",
+    )
     args = parser.parse_args(argv)
+
+    if args.audit:
+        return audit_variants()
 
     title, line = VARIANTS[CHOSEN]
     path = args.output or os.environ.get("OUTPUT_PATH", DEFAULT_OUTPUT)
