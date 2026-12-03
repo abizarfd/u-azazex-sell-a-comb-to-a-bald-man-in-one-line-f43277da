@@ -118,7 +118,8 @@ def audit_variants():
     negation (never / not / no -- a flat ending, per the winner
     learnings), or when its title leaks the twist (the last phrase
     of the line). The chosen variant is marked with ``*``.
-    Returns 0 when every variant passes, 1 otherwise.
+    The audit succeeds only when every variant clears the gate;
+    otherwise it reports each failure and returns 1.
     """
     neg_endings = ("never", "not", "no")
     failed = 0
